@@ -1,0 +1,93 @@
+<!--
+  WavesLLM client example
+  ------------------------------------------------------------
+  This is a BARE-BONES example, not a styled widget — it exists to
+  show exactly how your HTML/Wix embed should call your WavesLLM
+  server. Wire this logic into whatever UI you build.
+
+  Fill in SERVER_URL and API_KEY below, then either open this file
+  directly or paste its contents into a Wix "Embed a Widget" /
+  "Custom Embed" / HTML iframe element.
+-->
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>WavesLLM client example</title>
+</head>
+<body style="font-family: sans-serif; max-width: 480px; margin: 40px auto;">
+
+  <h2>WavesLLM</h2>
+  <div id="log" style="border:1px solid #ccc; border-radius:8px; padding:12px; height:300px; overflow-y:auto; margin-bottom:8px; white-space:pre-wrap;"></div>
+  <input id="input" style="width:75%; padding:8px;" placeholder="Say something…" />
+  <button id="sendBtn" style="padding:8px 14px;">Send</button>
+
+<script>
+  // ---- CONFIG: fill these in ----
+  const SERVER_URL = "https://your-server-url.example.com/chat"; // your deployed server's /chat endpoint
+  const API_KEY = "PASTE_YOUR_API_KEY_HERE"; // the key printed by api_keygen.py
+  // --------------------------------
+
+  const log = document.getElementById("log");
+  const input = document.getElementById("input");
+  const sendBtn = document.getElementById("sendBtn");
+  let history = [];
+
+  function append(role, text) {
+    const line = document.createElement("div");
+    line.style.margin = "6px 0";
+    line.innerHTML = `<strong>${role === "user" ? "You" : "WavesLLM"}:</strong> `;
+    const span = document.createElement("span");
+    span.textContent = text;
+    line.appendChild(span);
+    log.appendChild(line);
+    log.scrollTop = log.scrollHeight;
+    return span;
+  }
+
+  async function send() {
+    const text = input.value.trim();
+    if (!text) return;
+    input.value = "";
+    append("user", text);
+    history.push({ role: "user", content: text });
+
+    const replySpan = append("assistant", "");
+
+    const res = await fetch(SERVER_URL, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-API-Key": API_KEY,
+      },
+      body: JSON.stringify({ messages: history }),
+    });
+
+    if (!res.ok) {
+      replySpan.textContent = `Error: ${res.status} ${res.statusText}`;
+      return;
+    }
+
+    // Server streams plain text chunks
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let full = "";
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      full += decoder.decode(value, { stream: true });
+      replySpan.textContent = full;
+      log.scrollTop = log.scrollHeight;
+    }
+
+    history.push({ role: "assistant", content: full });
+  }
+
+  sendBtn.addEventListener("click", send);
+  input.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") send();
+  });
+</script>
+
+</body>
+</html>
